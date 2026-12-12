@@ -4,6 +4,15 @@
 
 给 Claude Code 和 Codex 用的经理与 worker 协作 skill。大任务先拆成任务卡，派给合适的模型，最后按实际文件和测试验收。适合需要拆分、派发和复核的任务。普通问答和单步小改用不上。
 
+## 选哪个版本
+
+本项目有两个独立的 skill，装一个就行。
+
+- 只用 Claude Code 或 Codex：装这个仓库。
+- 在 [Nimbalyst](https://nimbalyst.com/) 里用：装 [Nimbalyst 版](https://github.com/rxxldq/manager-worker-policy-nimbalyst)。它要求先装好 Nimbalyst。
+
+二选一，不用两个都装。
+
 ## 能做什么
 
 - 把大任务拆成任务卡，写清目标、输入、输出、验收和停止条件。

@@ -4,6 +4,15 @@
 
 A manager and worker skill for Claude Code and Codex. It splits a large task into task cards, suggests which model should take each one, and checks the result against the real files and tests. Use it for work that needs splitting, dispatching and review. Ordinary questions and one-step edits do not need it.
 
+## Which version to install
+
+This project has two separate skills. Install one.
+
+- Claude Code or Codex on their own: install this repository.
+- Inside [Nimbalyst](https://nimbalyst.com/): install the [Nimbalyst version](https://github.com/rxxldq/manager-worker-policy-nimbalyst). It needs Nimbalyst installed first.
+
+Pick one. You do not need both.
+
 ## What it does
 
 - Splits a large task into task cards with a goal, inputs, outputs, acceptance checks and stop conditions.

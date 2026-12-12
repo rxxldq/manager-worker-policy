@@ -44,7 +44,7 @@ const EN = [
 ];
 
 const EMOJI = /\p{Extended_Pictographic}/u;
-const HEADING_OK = new Set(['Claude', 'Code', 'Codex', 'GitHub', 'Node', 'ZIP', 'README', 'SKILL.md', 'MIT', 'READY', 'HOLD', 'JSON', 'PowerShell', 'macOS', 'Linux', 'Windows', 'Cursor', 'Lauren', 'Tan', 'Download', 'pstack']);
+const HEADING_OK = new Set(['Claude', 'Code', 'Codex', 'GitHub', 'Node', 'ZIP', 'README', 'SKILL.md', 'MIT', 'READY', 'HOLD', 'JSON', 'PowerShell', 'macOS', 'Linux', 'Windows', 'Cursor', 'Lauren', 'Tan', 'Download', 'pstack', 'Nimbalyst']);
 
 function stripInline(line) {
   return line
