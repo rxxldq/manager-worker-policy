@@ -8,7 +8,7 @@ A manager and worker skill for Claude Code and Codex. It splits a large task int
 
 This project has two separate skills. Install one.
 
-- Claude Code or Codex on their own: install this repository.
+- Claude Code, Codex or both, outside Nimbalyst: install this repository.
 - Inside [Nimbalyst](https://nimbalyst.com/): install the [Nimbalyst version](https://github.com/rxxldq/manager-worker-policy-nimbalyst). It needs Nimbalyst installed first.
 
 Pick one. You do not need both.
@@ -17,6 +17,7 @@ Pick one. You do not need both.
 
 - Splits a large task into task cards with a goal, inputs, outputs, acceptance checks and stop conditions.
 - Suggests Claude or Codex from the task risk and the usage levels you enter. High-risk tasks never drop to a weaker tier.
+- Works with both providers or just one. With one, the light, main and top models of that provider split the work by risk.
 - Gets a second, independent plan when the direction is open. The other model sees your own words and the background, never the manager's draft.
 - Sends the result to another model for a read-only review. Findings are rated high, medium or low, with at most two rounds. Only a high finding blocks delivery.
 - Turns a repeated mistake into a check or a structural fix. Existing violations may only go down, and rule files say only what to do and what to avoid.
@@ -51,6 +52,71 @@ git clone https://github.com/rxxldq/manager-worker-policy.git ~/.codex/skills/ma
 ```
 
 Without git, download the [latest release](https://github.com/rxxldq/manager-worker-policy/releases/latest), or choose Code, then Download ZIP on the GitHub page. Unzip it, name the folder manager-worker-policy and put it in the matching skills folder. Check that SKILL.md sits directly inside that folder, with no extra folder of the same name around it. Then open a new session so the host loads the skill.
+
+## When it starts
+
+The manager and worker split applies to large tasks only. Ordinary chat, questions and one-step edits never start it and never trigger a question. The `start` setting in `config.json` decides what happens on a large task:
+
+- `ask`: the default, also used when the line is missing. On a large task it asks once, "Split this task between a manager and workers, or should I do it directly?" It asks once per conversation.
+- `auto`: starts right away and says so in one sentence. You can say "do it directly" at any time to leave.
+- `manual`: starts only when you ask for it, for example "split this up" or "act as manager".
+
+To change it, edit the `start` line in `config.json`, for example `"start": "auto"`. What you say in the moment wins over the setting. Saying "split this up" starts it without another question, and saying "do it directly" keeps it off for the rest of the conversation.
+
+It does not change your answer style, and it does not override your own CLAUDE.md, AGENTS.md, project rules or permissions. If they conflict, yours win.
+
+## One provider is enough
+
+Using both providers is the default, and a `config.json` without a `use` line means both. If you use only one, add a `use` line (or change the existing one) and leave the rest:
+
+```json
+"use": "codex"
+```
+
+`use` takes `both`, `claude` or `codex`. When the line is missing, the manager asks which providers you use and writes it for you. Once it is there, nothing is asked again, and `"use": "both"` is a valid answer. With one provider:
+
+- The router checks only that provider's usage and models. The other provider's model names can stay empty, and `workerPreference` and `highRiskWorker` are ignored.
+- The model in your current session is the manager. It plans, dispatches and accepts. The workers are other models from the same provider.
+- Reviews and independent plans also use a different model from the same provider. The same model reviews only when no other model is available, and the report says so.
+- The `manager` field of a task card can be left out. Naming the other provider returns HOLD.
+
+The settings used for each risk level. Replace `<provider>` with `claude` or `codex`:
+
+| Risk | Tier used | Setting |
+|---|---|---|
+| Low risk, mechanical or implementation tasks | Light | `providers.<provider>.light`, or main when it is empty |
+| Medium risk, and low-risk planning or review | Main | `providers.<provider>.main` |
+| High risk | Top, never downgraded, no top-tier entry evidence needed | `providers.<provider>.top` |
+
+Example 1, Codex only. Set `use` to `codex`. You only give the Codex usage level. The output below comes from a real run:
+
+```sh
+node scripts/route.cjs examples/card.json --codex green
+```
+
+```text
+READY codex gpt-6-luna | 单家模式（use=codex）：低风险的机械或实施任务使用轻档。
+```
+
+With no usage level, the output names only this provider:
+
+```sh
+node scripts/route.cjs examples/card.json
+```
+
+```text
+HOLD NO_WORKER_AVAILABLE: codex 额度为 unknown，暂停新模型任务。 Next: 请用户查看 codex 额度后加 --codex green|yellow|red，或提供有效 --usage 文件。
+```
+
+Example 2, Claude only. Set `use` to `claude`. You only give the Claude usage level:
+
+```sh
+node scripts/route.cjs examples/card.json --claude green
+```
+
+```text
+READY claude haiku | 单家模式（use=claude）：低风险的机械或实施任务使用轻档。
+```
 
 ## How to use it
 
@@ -93,8 +159,10 @@ For Codex, keep `--sandbox workspace-write`, use `--sandbox read-only` for read-
    |---|---|
    | `providers.claude.main` | Main |
    | `providers.claude.top` | Top |
+   | `providers.claude.light` | Light, optional |
    | `providers.codex.main` | Main |
    | `providers.codex.top` | Top |
+   | `providers.codex.light` | Light, optional |
 
    Change only the names in the `providers` section. Keep the rest of the file as it is.
 
@@ -103,8 +171,8 @@ For Codex, keep `--sandbox workspace-write`, use `--sandbox read-only` for read-
    ```json
    {
      "providers": {
-       "claude": { "main": "sonnet", "top": "opus" },
-       "codex": { "main": "gpt-6.1-sol", "top": "gpt-6.3-astra" }
+       "claude": { "main": "sonnet", "top": "opus", "light": "haiku" },
+       "codex": { "main": "gpt-6.1-sol", "top": "gpt-6.3-astra", "light": "gpt-6-luna" }
      }
    }
    ```
@@ -113,7 +181,7 @@ For Codex, keep `--sandbox workspace-write`, use `--sandbox read-only` for read-
 4. Check the selected model: `node scripts/route.cjs examples/card.json --codex green`. This example card selects Codex main. To select top, use a card that meets a top-tier entry condition.
 5. To switch back, restore the old name and run the tests again.
 
-- The four names must be distinct and contain no spaces.
+- All names must be distinct (a `light` name counts) and contain no spaces.
 - An old task card whose `requestedModel` names the replaced model returns `HOLD MODEL_UNSUPPORTED`. Update the name in the card too.
 - Choose the manager's model yourself in Claude Code or Codex. `config.json` does not control it. Changing top does not require changing the manager.
 
@@ -129,6 +197,8 @@ For a git install, follow these steps in the skill folder:
 4. Run `node --test scripts/test-route.cjs`.
 
 For a zip install, back up `config.json` first, download the latest release and overwrite the files, then follow steps 3 and 4.
+
+Upgrading to v1.2.0 needs no change to `config.json`. An old config without `use` and `light` still works and behaves as in v1.1.0. To use one provider only, see [One provider is enough](#one-provider-is-enough).
 
 ## Where the ideas came from
 
@@ -179,7 +249,7 @@ Pick pstack if you want a full engineering workflow where the agent writes code 
 
 ## Customize and test
 
-Edit the four model names in [config.json](config.json), plus workerPreference for low and medium risk, highRiskWorker for high risk, and thresholds. Models and reasoning effort are chosen separately. The two top-tier entry points, the usage fallback thresholds and the switching floor are in the [model guide](references/models.md). For model changes, see [Switch to a new model](#switch-to-a-new-model).
+Edit `use` and the model names (including the optional `light`) in [config.json](config.json), plus workerPreference for low and medium risk, highRiskWorker for high risk, and thresholds. Models and reasoning effort are chosen separately. The two top-tier entry points, the usage fallback thresholds and the switching floor are in the [model guide](references/models.md). For model changes, see [Switch to a new model](#switch-to-a-new-model).
 
 Test the router:
 
