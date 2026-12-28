@@ -1,6 +1,6 @@
 ---
 name: manager-worker-policy
-description: 用于大任务：把 Claude Code / Codex 的复杂任务拆成有界任务卡，按风险、用户指定模型和额度安排 worker，再根据实际文件、测试与独立复核验收。是否启用看 config.json 的 start（ask 默认、auto、manual）。用户说“派给 Codex”“让另一个模型审一下”“两边各出一份方案”“当经理来推进”“按分工做”“按额度安排模型”，或任务大到需要拆分、派发、复核时触发。普通聊天、问答、状态告知和单步小改不触发；已进入本流程的同阶段小改复用原 worker。
+description: 用于大任务：把 Claude Code / Codex 的复杂任务拆成有界任务卡，按风险、用户指定模型和额度安排 worker，再根据实际文件、测试与独立复核验收。是否启用先看 config.local.json 的 start，缺项再看 config.json（ask 默认、auto、manual）。用户说“派给 Codex”“让另一个模型审一下”“两边各出一份方案”“当经理来推进”“按分工做”“按额度安排模型”，或任务大到需要拆分、派发、复核时触发。普通聊天、问答、状态告知和单步小改不触发；已进入本流程的同阶段小改复用原 worker。
 ---
 
 # 经理与 worker 协作
@@ -10,14 +10,14 @@ description: 用于大任务：把 Claude Code / Codex 的复杂任务拆成有�
 
 ## 0. 先读设置，决定是否启用
 
-第一步读 [config.json](config.json) 的 `start` 和 `use`，再决定要不要启用。
+先读 skill 根目录的 `config.local.json`，再从 [config.json](config.json) 补齐缺少的 `start` 和 `use`。以合并结果决定是否启用。用户修改 `start` 时，写入 `config.local.json`。没有就新建，已有就只改 `start`。
 
 - 普通聊天、问答、单步小改，三种设置下都不启用，也不问。
 - `start` 为 `ask`（缺省按它）：遇到够大的任务，问一次“这个任务按分工做，还是我直接做？”。同一段对话只问一次，答过就记住。
 - `start` 为 `auto`：遇到够大的任务直接按分工做，开头用一句话告诉用户，并说明随时可以说“直接做”退出。
 - `start` 为 `manual`：只有用户点名（“按分工做”“当经理来推进”等）才启用。
 - 用户当次说的话优先于设置：“按分工做”或“用分工”就启用且不再问；“直接做”或“这次不用分工”就在本段对话不启用且不再问。
-- `config.json` 里没有 `use` 这一行时，还要问用哪几家（见下文），和上面的问题合成一次问，不连问两次。
+- 两个文件都没有 `use` 这一行时，还要问用哪几家（见下文），和上面的问题合成一次问，不连问两次。
 
 ## 1. 判断消息类型
 
@@ -31,7 +31,7 @@ description: 用于大任务：把 Claude Code / Codex 的复杂任务拆成有�
 
 - 先读现有材料，确定目标、交付物、约束与验收；优先复用现有工具和确定性脚本。
 - 仅当尚缺且影响安排时，合并问一次：重要性、成本或质量偏好、时限、指定模型或强度。已答不再问，“你决定”就是授权判断。
-- `config.json` 里没有 `use` 这一行时，问一次“你用 Claude、Codex，还是两个都用？”（和第 0 节的问题合成一次问），把回答写成 `use`（both / claude / codex），只改这一行。已有 `use`（包括 both）就不再问。
+- 两个文件都没有 `use` 这一行时，问一次“你用 Claude、Codex，还是两个都用？”（和第 0 节的问题合成一次问），把回答写进 `config.local.json` 的 `use`（both / claude / codex）。文件没有就新建，例如 `{"use":"both"}`，已有就只改这一项。已有 `use`（包括 both）就不再问。
 - 经理默认只规划、派发、协调、验收，不亲自实施；小改合批交原 worker。
 - 例外：用户明确要求经理亲自做；经理使用 Claude Opus 时，本应由 Opus 完成的有界视觉设计或难点判断可直接完成，此例外不适用于其他顶档模型，只用 Codex 时也没有这一例外。记录例外，不扩展顶档 worker 入口。
 - 方向未定的大方案可取一次 [独立方案](references/plan-card.md)，只给原话和背景，不给经理草稿。
@@ -52,6 +52,8 @@ node scripts/route.cjs examples/card.json --codex green
 
 - 用自己的任务卡替换示例；额度由用户查看后提供，可用 `--usage usage.json` 或 `--claude` / `--codex` 指定。
 - 按 [模型与额度规则](references/models.md) 选择模型，再单独选推理强度；用户指定模型或强度不可悄悄替换。
+- 默认 Codex 按系列选本机可见的最新版本。用 `node scripts/route.cjs --models` 查看。按 READY 的确切名字派发，同一任务中途不换。遇到 `MODEL_LIST_UNAVAILABLE` 按 Next 处理。
+- 个人设置的写法、固定版本、换系列和升级步骤见 [换新模型](README.md#换新模型)。
 - HOLD 就按 Next 补证据、修卡或等待；READY 只表示可派发。
 - 同一任务从开始到验收不换执行者；高风险不因额度降档。只在任务边界查额度。
 
@@ -82,7 +84,7 @@ Claude 侧用宿主自带的子 agent；只传必要材料，不继承整段历�
 
 ## 8. 只用一家
 
-`config.json` 的 `use` 为 `claude` 或 `codex` 时只启用那一家；`both` 或没有这一行则两家都用。
+合并后的 `use` 为 `claude` 或 `codex` 时只启用那一家；`both` 或没有这一行则两家都用。
 
 - 路由只看这一家的额度，按风险选这一家的轻档、主力或顶档，见 [模型规则](references/models.md)。
 - 经理是当前会话里的这一家模型，worker 是同一家的别的模型或独立上下文。复核和独立方案也换同一家的另一个模型，细则见 [只用一家](references/policy.md#只用一家)。
