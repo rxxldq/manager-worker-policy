@@ -32,6 +32,7 @@ description: 用于大任务：把 Claude Code / Codex 的复杂任务拆成有�
 - 先读现有材料，确定目标、交付物、约束与验收；优先复用现有工具和确定性脚本。
 - 仅当尚缺且影响安排时，合并问一次：重要性、成本或质量偏好、时限、指定模型或强度。已答不再问，“你决定”就是授权判断。
 - 两个文件都没有 `use` 这一行时，问一次“你用 Claude、Codex，还是两个都用？”（和第 0 节的问题合成一次问），把回答写进 `config.local.json` 的 `use`（both / claude / codex）。文件没有就新建，例如 `{"use":"both"}`，已有就只改这一项。已有 `use`（包括 both）就不再问。
+- 用户说“尽量多用 Codex”“尽量多用 Claude”或“根据用量调整”时，把 `workerPreference` 写成 `codex`、`claude` 或 `auto`，存进 `config.local.json`，其他设置保留；不自行更改。用户只说“这个任务用……”时，写进任务卡的 `providerPreference`。
 - 经理默认只规划、派发、协调、验收，不亲自实施；小改合批交原 worker。
 - 例外：用户明确要求经理亲自做；经理使用 Claude Opus 时，本应由 Opus 完成的有界视觉设计或难点判断可直接完成，此例外不适用于其他顶档模型，只用 Codex 时也没有这一例外。记录例外，不扩展顶档 worker 入口。
 - 方向未定的大方案可取一次 [独立方案](references/plan-card.md)，只给原话和背景，不给经理草稿。
@@ -50,7 +51,7 @@ description: 用于大任务：把 Claude Code / Codex 的复杂任务拆成有�
 node scripts/route.cjs examples/card.json --codex green
 ```
 
-- 用自己的任务卡替换示例；额度由用户查看后提供，可用 `--usage usage.json` 或 `--claude` / `--codex` 指定。
+- 用自己的任务卡替换示例；额度由用户查看后提供，可用 `--usage usage.json` 或 `--claude` / `--codex` 指定。能查到 7 天窗口重置时间和订阅等级时，一起写进 usage 文件的 `d7ResetsAt`、`plan`。每次把刚查到的数写进 usage 文件，两家一起更新；脚本把文件修改时间当作读数时间。
 - 按 [模型与额度规则](references/models.md) 选择模型，再单独选推理强度；用户指定模型或强度不可悄悄替换。
 - 默认 Codex 按系列选本机可见的最新版本。用 `node scripts/route.cjs --models` 查看。按 READY 的确切名字派发，同一任务中途不换。遇到 `MODEL_LIST_UNAVAILABLE` 按 Next 处理。
 - 个人设置的写法、固定版本、换系列和升级步骤见 [换新模型](README.md#换新模型)。
